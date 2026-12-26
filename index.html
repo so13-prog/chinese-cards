@@ -140,11 +140,10 @@ const PROMPT=`以下のYouTube動画の文字起こしから、中国語の語�
 動画URL：[ここにURLを貼る]`;
 const hk=h=>/例文|文脈/.test(h)?(/日本語|和訳/.test(h)?'jpEx':/中国語/.test(h)?'zhEx':'ex'):/分類/.test(h)?'tag':/ピンイン/.test(h)?'py':/中国語/.test(h)?'zh':/日本語|訳/.test(h)?'jp':'';
 function parse(t){let base='',tag='',cols=null,rows=[];
-for(let l of t.split('
-')){l=l.replace(/\*\*|`/g,'').trim();if(!l)continue;
+for(let l of t.split('\n')){l=l.replace(/\*\*|`/g,'').trim();if(!l)continue;
 let m=l.match(/^(?:動画|video)\s*[:：]\s*(.+)/i);if(m){base=m[1].trim();continue}
 if(/^\|?[\s:\-|]+\|?$/.test(l)&&l.includes('-'))continue;
-let c;if(l.includes('|'))c=l.replace(/^\||\|$/g,'').split('|').map(x=>x.trim());else if(l.includes('	'))c=l.split('	').map(x=>x.trim());
+let c;if(l.includes('|'))c=l.replace(/^\||\|$/g,'').split('|').map(x=>x.trim());else if(l.includes('\t'))c=l.split('\t').map(x=>x.trim());
 else{m=l.match(/^#*\s*\d+[\.．、]\s*(.+)/)||l.match(/^#+\s*(.+)/);if(m)tag=m[1].replace(/[（(].*$/,'').trim();continue}
 if(c.some(x=>x.includes('ピンイン'))){cols=c.map(hk);continue}
 const cs=cols||(c.length>=6?['tag','zh','py','jp','zhEx','jpEx']:c.length==5?['zh','py','jp','zhEx','jpEx']:['zh','py','jp','ex']);
@@ -161,7 +160,7 @@ function tg(i){P.base=$('#p_b').value;P.size=$('#p_n').value;P.rows[i].inc=!P.ro
 function tgSolo(v){P.base=$('#p_b').value;P.solo=v;if(v){const inc=P.rows.filter(r=>r.inc).length;P.size=Math.max(inc,1)}else P.size=25;render()}
 function doImp(){const base=$('#p_b').value.trim()||'取り込み',size=+$('#p_n').value||25,cnt={};
 S.cards.forEach(c=>cnt[c.set]=(cnt[c.set]||0)+1);
-const re=new RegExp('^'+base.replace(/[.*+?^${}()|[\]\]/g,'\$&')+' (\d+)$'),nm=k=>P.solo?base:base+' '+String(k).padStart(2,'0');
+const re=new RegExp('^'+base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' (\\d+)$'),nm=k=>P.solo?base:base+' '+String(k).padStart(2,'0');
 let m=0;S.sets.forEach(s=>{const x=s.match(re);if(x)m=Math.max(m,+x[1])});
 let cur=!P.solo?openDeck(size):'',nn=m+1,a=0,k=0;
 P.rows.forEach(r=>{if(r.inc){if(!cur||(!P.solo&&(cnt[cur]||0)>=size))cur=nm(nn++);if(!S.sets.includes(cur))S.sets.push(cur);S.cards.push(mk({set:cur,tag:r.tag||'',jp:r.jp,jpEx:r.jpEx||'',zh:r.zh,py:r.py||'',zhEx:r.zhEx||''}));cnt[cur]=(cnt[cur]||0)+1;a++}else if(!r.st){S.known.push(r.zh);k++}});
