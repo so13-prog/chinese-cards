@@ -18,6 +18,7 @@ button:disabled{opacity:.4}
 .set{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 .mut{color:var(--mut);font-size:13px}
 .cnt-badge{display:inline-flex;gap:8px;justify-content:center;align-items:center;margin-top:8px;padding:5px 10px;background:var(--bg);border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:700;color:var(--fg)}
+.solo-tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:6px;background:var(--bg);border:1px solid var(--line);color:var(--mut);margin-left:4px;vertical-align:middle}
 #card{background:var(--card);border:1px solid var(--line);border-radius:16px;min-height:300px;padding:20px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:10px;transition:transform .15s}
 .big{font-size:32px;font-weight:600}.zh{font-size:40px;font-weight:600}.py{font-size:20px;color:var(--acc)}
 .emo{font-size:56px}img.im{max-width:140px;max-height:140px;border-radius:10px;margin:0 auto}
@@ -27,12 +28,12 @@ label{font-size:13px;color:var(--mut)}
 </style></head><body><div id="app"></div>
 <script>
 const DAY=864e5,IV=[0,1,3,7,14,30,60];
-let S={cards:[],sets:[],known:[],voice:'',rate:0.85,gkey:'',gvoice:'cmn-CN-Wavenet-A',gvlist:[],gjvoice:'ja-JP-Neural2-B',lpause:3,lex:true,l2:false,lrnd:false,lloop:false},Q=[],mode='',fl=false,view='home',arg=null,done=0,tot=0,sk=null,R=[[],[],[]],P=null,impT='';
+let S={cards:[],sets:[],known:[],solo:{},voice:'',rate:0.85,gkey:'',gvoice:'cmn-CN-Wavenet-A',gvlist:[],gjvoice:'ja-JP-Neural2-B',lpause:3,lex:true,l2:false,lrnd:false,lloop:false},Q=[],mode='',fl=false,view='home',arg=null,done=0,tot=0,sk=null,R=[[],[],[]],P=null,impT='';
 const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const byId=id=>S.cards.find(c=>c.id===id);
 function mk(o){return Object.assign({id:uid(),set:'',tag:'',jp:'',jpEx:'',zh:'',py:'',zhEx:'',emo:'',img:'',box:0,due:0,streak:0,lapses:0,weak:false,last:0},o)}
-function load(){try{const d=JSON.parse(localStorage.getItem('zhcards')||'null');if(d)S=Object.assign(S,d)}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('zhcards')||'null');if(d){S=Object.assign(S,d);if(!S.solo)S.solo={}}}catch(e){}}
 function save(){try{localStorage.setItem('zhcards',JSON.stringify(S))}catch(e){alert('保存できません（容量不足の可能性）')}}
 function go(v,a){view=v;arg=a;render()}
 /* 音声（端末内蔵。次の段階でGoogle TTSに差し替え） */
@@ -47,7 +48,7 @@ const dbAll=()=>DB.then(d=>new Promise(ok=>{const o={},q=d.transaction('a').obje
 async function bkSave(){const o={...S};delete o.gkey;o.lastBk=Date.now();const n='中国語カード-'+new Date().toISOString().slice(0,10)+'.json',f=new File([JSON.stringify({v:1,s:o,a:await dbAll()})],n,{type:'application/json'});
 if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});S.lastBk=Date.now();save();return}catch(e){if(e.name==='AbortError')return}}
 const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();S.lastBk=Date.now();save()}
-function bkLoad(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.s||!d.s.cards)throw 0;Object.assign(S,d.s);save();for(const k in(d.a||{}))await dbPut(k,d.a[k]);alert('復元しました');go('home')}catch(e){alert('読み込めません')}};r.readAsText(f)}
+function bkLoad(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.s||!d.s.cards)throw 0;Object.assign(S,d.s);if(!S.solo)S.solo={};save();for(const k in(d.a||{}))await dbPut(k,d.a[k]);alert('復元しました');go('home')}catch(e){alert('読み込めません')}};r.readAsText(f)}
 const inf={};
 function tts(t){const k=S.gvoice+'|'+S.rate+'|'+t;if(inf[k])return inf[k];
 return inf[k]=(async()=>{try{const b=await dbGet(k);if(b)return b;
@@ -97,8 +98,10 @@ function lexit(){if(LS)LS.run=false;lstop();LS=null;wl(false);go('home')}
 function tgMute(){S.mute=!S.mute;save();if(S.mute){try{if(SRC)SRC.stop()}catch(e){}if(window.speechSynthesis)speechSynthesis.cancel()}render()}
 function resetSes(i){const k=S.sets[i];if(confirm('途中の記録を消して、最初からにしますか？')){if(S.ses)delete S.ses[k];save();render()}}
 function lagain(){LS.i=0;LS.fin=false;LS.run=true;lloop()}
-function renameSet(i){const o=S.sets[i],n=prompt('セット名を変更',o);if(!n||!n.trim()||n.trim()===o)return;const t=n.trim();if(S.sets.includes(t))return alert('同じ名前のセットがあります');S.sets[i]=t;S.cards.forEach(c=>{if(c.set===o)c.set=t});['ses','cnt','lcnt'].forEach(q=>{if(S[q]&&S[q][o]!==undefined){S[q][t]=S[q][o];delete S[q][o]}});if(S.open===o)S.open=t;save();render()}
-function openDeck(size){const cnt={};S.cards.forEach(c=>cnt[c.set]=(cnt[c.set]||0)+1);const ok=n=>n&&S.sets.includes(n)&&(cnt[n]||0)>0&&(cnt[n]||0)<size;if(ok(S.open))return S.open;if(S.open===undefined)return [...S.sets].reverse().find(ok)||'';return ''}
+function renameSet(i){const o=S.sets[i],n=prompt('セット名を変更',o);if(!n||!n.trim()||n.trim()===o)return;const t=n.trim();if(S.sets.includes(t))return alert('同じ名前のセットがあります');S.sets[i]=t;S.cards.forEach(c=>{if(c.set===o)c.set=t});['ses','cnt','lcnt','solo'].forEach(q=>{if(S[q]&&S[q][o]!==undefined){S[q][t]=S[q][o];delete S[q][o]}});if(S.open===o)S.open=t;save();render()}
+function delSet(i){const s=S.sets[i],cnt=S.cards.filter(c=>c.set===s).length;const msg=cnt?`セット「${s}」と中のカード ${cnt}枚 をすべて削除しますか？`:`空のセット「${s}」を削除しますか？`;if(!confirm(msg))return;S.sets=S.sets.filter(x=>x!==s);S.cards=S.cards.filter(c=>c.set!==s);['ses','cnt','lcnt','solo'].forEach(q=>{if(S[q])delete S[q][s]});if(S.open===s)S.open='';save();render()}
+/* 独立デッキを除き、空き（size未満）のあるセットを前から／後ろから探す */
+function openDeck(size){const cnt={};S.cards.forEach(c=>cnt[c.set]=(cnt[c.set]||0)+1);const solo=S.solo||{};const ok=n=>n&&S.sets.includes(n)&&!solo[n]&&(cnt[n]||0)>0&&(cnt[n]||0)<size;if(ok(S.open))return S.open;return [...S.sets].reverse().find(ok)||''}
 /* 学習 */
 function start(k){const n=Date.now();let L;const sv=S.ses&&S.ses[k];if(sv){const ids=sv.Q.filter(id=>byId(id));if(ids.length){Q=ids;tot=sv.tot;R=sv.R;sk=k;mode=k;fl=false;done=0;go('study');return}delete S.ses[k]}
 if(k==='__weak')L=S.cards.filter(c=>c.weak).map(c=>({c,s:(n-(c.last||0))/DAY+(c.lapses||0)*.5+Math.random()*2})).sort((a,b)=>b.s-a.s).slice(0,20).map(x=>x.c);
@@ -160,11 +163,20 @@ function tg(i){P.base=$('#p_b').value;P.size=$('#p_n').value;P.rows[i].inc=!P.ro
 function tgSolo(v){P.base=$('#p_b').value;P.solo=v;if(v){const inc=P.rows.filter(r=>r.inc).length;P.size=Math.max(inc,1)}else P.size=25;render()}
 function doImp(){const base=$('#p_b').value.trim()||'取り込み',size=+$('#p_n').value||25,cnt={};
 S.cards.forEach(c=>cnt[c.set]=(cnt[c.set]||0)+1);
+S.solo=S.solo||{};
 const re=new RegExp('^'+base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' (\\d+)$'),nm=k=>P.solo?base:base+' '+String(k).padStart(2,'0');
 let m=0;S.sets.forEach(s=>{const x=s.match(re);if(x)m=Math.max(m,+x[1])});
 let cur=!P.solo?openDeck(size):'',nn=m+1,a=0,k=0;
-P.rows.forEach(r=>{if(r.inc){if(!cur||(!P.solo&&(cnt[cur]||0)>=size))cur=nm(nn++);if(!S.sets.includes(cur))S.sets.push(cur);S.cards.push(mk({set:cur,tag:r.tag||'',jp:r.jp,jpEx:r.jpEx||'',zh:r.zh,py:r.py||'',zhEx:r.zhEx||''}));cnt[cur]=(cnt[cur]||0)+1;a++}else if(!r.st){S.known.push(r.zh);k++}});
-if(a)S.open=!P.solo&&cur&&(cnt[cur]||0)<size?cur:'';
+P.rows.forEach(r=>{if(r.inc){
+if(!cur||(!P.solo&&(cnt[cur]||0)>=size)){
+  if(!P.solo){const nextOpen=S.sets.find(s=>!S.solo[s]&&(cnt[s]||0)>0&&(cnt[s]||0)<size);cur=nextOpen||nm(nn++)}
+  else cur=nm(nn++);
+}
+if(!S.sets.includes(cur))S.sets.push(cur);
+if(P.solo)S.solo[cur]=true;
+S.cards.push(mk({set:cur,tag:r.tag||'',jp:r.jp,jpEx:r.jpEx||'',zh:r.zh,py:r.py||'',zhEx:r.zhEx||''}));cnt[cur]=(cnt[cur]||0)+1;a++
+}else if(!r.st){S.known.push(r.zh);k++}});
+if(a&&!P.solo)S.open=cur&&(cnt[cur]||0)<size?cur:'';
 save();pre(a?S.cards.slice(-a):[]);P=null;impT='';alert(`${a}枚を追加しました。既知リストに${k}語を追加。`);go('home')}
 /* 画面 */
 const dkey=t=>new Date(t).toLocaleDateString('sv');
@@ -178,7 +190,7 @@ if(view==='home'){const n=Date.now(),due=S.cards.filter(c=>c.due<=n).length;
 A.innerHTML=`<div class="row sp"><h1>セット</h1><button onclick="tgMute()">${S.mute?'🔇 消音中':'🔊 音あり'}</button></div>
 <div class="set"><div class="row sp"><b>今日の復習 ${due} 枚</b><button class="p" onclick="start('__due')" ${due?'':'disabled'}>始める</button></div></div>
 ${S.sets.length?'':'<div class="set mut">まだカードがありません。下の「取り込み」からAIの出力を貼り付けてください。</div>'}
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${S.sets.map(s=>{const l=S.cards.filter(c=>c.set===s),d=l.filter(c=>c.due<=n).length,ses=S.ses&&S.ses[s];return `<div class="set" style="margin:0;text-align:center"><b>${esc(s)}</b> <span class="mut" style="padding:4px 6px" onclick="renameSet(${S.sets.indexOf(s)})">✎</span><div class="mut">${l.length}枚 ／ 今日 ${d}枚</div>${ring(pc(l))}<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="p" onclick="start('${esc(s)}')" ${l.length||ses?'':'disabled'}>${ses?'続きから':d?'学習':'もう一度'}</button><button onclick="go('edit',{set:'${esc(s)}'})">＋</button><button onclick="listen('${esc(s)}')">🎧</button></div>${ses?`<div class="mut" style="margin-top:6px">途中 ${ses.tot-ses.Q.length}/${ses.tot} ・<span onclick="resetSes(${S.sets.indexOf(s)})" style="text-decoration:underline">やり直す</span></div>`:''}<div class="cnt-badge"><span>学習 ${(S.cnt||{})[s]||0}回</span><span class="mut">|</span><span>🎧 ${(S.lcnt||{})[s]||0}回</span></div></div>`}).join('')}</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${S.sets.map((s,idx)=>{const l=S.cards.filter(c=>c.set===s),d=l.filter(c=>c.due<=n).length,ses=S.ses&&S.ses[s],isSolo=!!(S.solo&&S.solo[s]);return `<div class="set" style="margin:0;text-align:center"><div><b>${esc(s)}</b>${isSolo?'<span class="solo-tag">独立</span>':''}</div><div class="mut" style="margin:2px 0"><span style="padding:2px 6px" onclick="renameSet(${idx})">✎</span><span style="padding:2px 6px" onclick="delSet(${idx})">🗑</span></div><div class="mut">${l.length}枚 ／ 今日 ${d}枚</div>${ring(pc(l))}<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="p" onclick="start('${esc(s)}')" ${l.length||ses?'':'disabled'}>${ses?'続きから':d?'学習':'もう一度'}</button><button onclick="go('edit',{set:'${esc(s)}'})">＋</button><button onclick="listen('${esc(s)}')">🎧</button></div>${ses?`<div class="mut" style="margin-top:6px">途中 ${ses.tot-ses.Q.length}/${ses.tot} ・<span onclick="resetSes(${idx})" style="text-decoration:underline">やり直す</span></div>`:''}<div class="cnt-badge"><span>学習 ${(S.cnt||{})[s]||0}回</span><span class="mut">|</span><span>🎧 ${(S.lcnt||{})[s]||0}回</span></div></div>`}).join('')}</div>
 ${pf.t?`<div class="mut" style="margin-top:8px">音声を準備中 ${pf.n}/${pf.t}</div>`:''}
 <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="p" onclick="P=null;go('imp')">取り込み</button><button onclick="newSet()">セット追加</button><button onclick="go('cards')">カード一覧</button><button onclick="go('set')">設定</button></div>${nav('home')}`}
 else if(view==='weak'){const w=S.cards.filter(c=>c.weak);
@@ -214,7 +226,7 @@ if(!P)A.innerHTML=`<h1>取り込み</h1><div class="row"><button onclick="naviga
 else{const a=P.rows.filter(r=>r.inc).length,d=P.rows.filter(r=>r.st==='重複').length,k=P.rows.filter(r=>r.st==='既知').length,od=openDeck(+P.size||25);
 A.innerHTML=`<h1>プレビュー</h1><div class="mut">追加 ${a}枚 ／ 重複 ${d} ／ 既知 ${k} ／ 外した ${P.rows.length-a-d-k}</div><div class="mut">知っている単語はタップで外す（次回から自動で除外されます）</div>
 <label>セット名</label><input id="p_b" value="${esc(P.base)}"><label>1セットの枚数</label><input id="p_n" type="number" value="${esc(P.size)}" ${P.solo?'disabled':''}>
-<div class="set" style="margin:6px 0 10px"><label style="color:var(--fg);display:block;font-weight:600"><input type="checkbox" style="width:auto;margin-right:6px" ${P.solo?'checked':''} onchange="tgSolo(this.checked)">独立した1つのデッキとして新しく作る（他のセットと混ぜない）</label>${!P.solo&&od?`<div class="mut" style="margin-top:4px">※チェックを外したままの場合、端数のセット「${esc(od)}」（${S.cards.filter(c=>c.set===od).length}枚）に続けて入ります。</div>`:''}</div>
+<div class="set" style="margin:6px 0 10px"><label style="color:var(--fg);display:block;font-weight:600"><input type="checkbox" style="width:auto;margin-right:6px" ${P.solo?'checked':''} onchange="tgSolo(this.checked)">独立した1つのデッキとして新しく作る（他のセットと混ぜない）</label>${!P.solo&&od?`<div class="mut" style="margin-top:4px">※空いている通常のセット「${esc(od)}」（${S.cards.filter(c=>c.set===od).length}枚）から順番に詰めていきます（独立デッキには混ざりません）。</div>`:''}</div>
 ${P.rows.map((r,i)=>`<div class="set" onclick="tg(${i})" style="opacity:${r.inc?1:.45}">${r.inc?'☑':'☐'} <b>${esc(r.zh)}</b> <span class="py" style="font-size:14px">${esc(r.py)}</span><div>${esc(r.jp)} <span class="mut">${esc(r.tag)}${r.st?'（'+r.st+'）':''}</span></div></div>`).join('')}
 <div class="row"><button class="p" onclick="doImp()">取り込む</button><button onclick="P=null;render()">やり直す</button></div>`}}
 else if(view==='cards'){A.innerHTML=`<h1>カード一覧</h1><button onclick="go('home')">戻る</button><div style="height:10px"></div>${S.cards.map(c=>`<div class="set row sp" style="gap:10px"><div style="flex:1;min-width:0" onclick="go('edit',{id:'${c.id}'})">${esc(c.emo)} <b>${esc(c.jp)}</b> ／ ${esc(c.zh)} <span class="mut">${esc(c.set)}${c.weak?' ・苦手':''}</span></div><button style="padding:6px 10px;flex-shrink:0" onclick="delCardFromList('${c.id}')">🗑</button></div>`).join('')}`}
@@ -238,6 +250,6 @@ Object.assign(c,{jp:g('jp'),jpEx:g('jpEx'),zh:g('zh'),py:g('py'),zhEx:g('zhEx'),
 if(!ex)S.cards.push(c);save();go('home')}
 function delCard(id){if(confirm('削除しますか？')){S.cards=S.cards.filter(c=>c.id!==id);save();go('home')}}
 function delCardFromList(id){if(confirm('このカードを削除しますか？')){S.cards=S.cards.filter(c=>c.id!==id);save();render()}}
-function restore(){try{const d=JSON.parse($('#s_b').value);if(d.cards){S=Object.assign(S,d);save();go('home')}}catch(e){alert('読み込めません')}}
+function restore(){try{const d=JSON.parse($('#s_b').value);if(d.cards){S=Object.assign(S,d);if(!S.solo)S.solo={};save();go('home')}}catch(e){alert('読み込めません')}}
 load();render();
 </script></body></html>
